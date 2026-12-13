@@ -131,8 +131,14 @@ object LocalContent {
             return clean
         }
         clean = clean.trimStart('/')
-        val encoded = clean.split('/').joinToString("/") { Uri.encode(it) }
-        return "$ORIGIN$PATH${encoded.ifEmpty { "index.html" }}"
+        // Only the path is encoded. A "?query" or "#fragment" (hash-routed tabs such as
+        // index.html#cart) must reach the page as-is: encoded, "#" becomes "%23" and the
+        // loader looks for a file named "index.html#cart", which 404s.
+        val cut = clean.indexOfFirst { it == '?' || it == '#' }
+        val path = if (cut >= 0) clean.substring(0, cut) else clean
+        val tail = if (cut >= 0) clean.substring(cut) else ""
+        val encoded = path.split('/').joinToString("/") { Uri.encode(it) }
+        return "$ORIGIN$PATH${encoded.ifEmpty { "index.html" }}$tail"
     }
 
     /** Answers a WebView request out of the assets, or null to let it go to the network. */
